@@ -1,5 +1,6 @@
 """
-Motor de cálculo del tizado (modelo MILP con geometría real sobre rejilla, Capítulo III).
+Motor de cálculo del tizado (modelo MILP con geometría real sobre rejilla, Capítulo III). Versión 1.1:
+máscara conservadora (sin solapes) y validación de la orden (validar_orden). El modelo MILP no cambia.
 Reúne en funciones el código de los puntos de control 1 a 4 del cuaderno de Colab,
 para que la interfaz de Streamlit pueda usarlo.
 """
@@ -38,12 +39,62 @@ def rotar(pts, ang):
     return q - q.min(axis=0)
 
 
+def _area_recorte(poly, x0, y0, x1, y1):
+    """Área de la intersección del polígono con la celda [x0, x1] × [y0, y1] (recorte de Sutherland-Hodgman)."""
+    pts = poly
+    for eje, lim, dentro_si_mayor in ((0, x0, True), (0, x1, False), (1, y0, True), (1, y1, False)):
+        if len(pts) == 0:
+            return 0.0
+        out = []
+        n = len(pts)
+        for i in range(n):
+            a, b = pts[i - 1], pts[i]
+            ina = (a[eje] >= lim) if dentro_si_mayor else (a[eje] <= lim)
+            inb = (b[eje] >= lim) if dentro_si_mayor else (b[eje] <= lim)
+            if inb:
+                if not ina:
+                    t = (lim - a[eje]) / (b[eje] - a[eje])
+                    out.append(a + t * (b - a))
+                out.append(b)
+            elif ina:
+                t = (lim - a[eje]) / (b[eje] - a[eje])
+                out.append(a + t * (b - a))
+        pts = out
+    if len(pts) < 3:
+        return 0.0
+    p = np.array(pts)
+    return 0.5 * abs(np.dot(p[:, 0], np.roll(p[:, 1], -1)) - np.dot(p[:, 1], np.roll(p[:, 0], -1)))
+
+
+def _dist_a_bordes(P, pts):
+    """Distancia de cada punto de P al contorno del polígono."""
+    a = pts
+    b = np.roll(pts, -1, axis=0)
+    d = np.full(len(P), np.inf)
+    for (ax, ay), (bx, by) in zip(a, b):
+        vx, vy = bx - ax, by - ay
+        L2 = vx * vx + vy * vy
+        t = np.clip(((P[:, 0] - ax) * vx + (P[:, 1] - ay) * vy) / L2 if L2 > 0 else 0.0, 0, 1)
+        d = np.minimum(d, np.hypot(P[:, 0] - (ax + t * vx), P[:, 1] - (ay + t * vy)))
+    return d
+
+
 def mascara(pts, R):
+    """Versión 1.1 (máscara conservadora): una celda de lado R está ocupada si el molde la interseca
+    con área mayor que cero. Así, dos moldes con máscaras sin celdas comunes no pueden solaparse."""
+    pts = np.asarray(pts, float)
     w, h = pts[:, 0].max(), pts[:, 1].max()
     nx, ny = int(math.ceil(w / R - 1e-9)), int(math.ceil(h / R - 1e-9))
     xs, ys = (np.arange(nx) + 0.5) * R, (np.arange(ny) + 0.5) * R
     XX, YY = np.meshgrid(xs, ys, indexing='ij')
-    return Path(pts).contains_points(np.c_[XX.ravel(), YY.ravel()]).reshape(nx, ny)
+    C = np.c_[XX.ravel(), YY.ravel()]
+    dentro = Path(pts).contains_points(C)
+    cerca = _dist_a_bordes(C, pts) < R * math.sqrt(2) / 2 + 1e-9     # celdas que el contorno puede cruzar
+    occ = dentro & ~cerca
+    for k in np.flatnonzero(cerca):
+        x, y = C[k]
+        occ[k] = _area_recorte(pts, x - R / 2, y - R / 2, x + R / 2, y + R / 2) > 1e-9
+    return occ.reshape(nx, ny)
 
 
 def graduar(pts, talla, P, gradua=True):
@@ -358,6 +409,26 @@ def _punto_interior(pol):
 
 
 # ----------------------------------------------------------------------------- plan de corte
+def validar_orden(orden):
+    """Versión 1.1: rechaza órdenes vacías o con cantidades negativas o no enteras."""
+    if not orden:
+        raise ValueError('La orden no tiene tallas.')
+    for s, q in orden.items():
+        try:
+            qf = float(q)
+        except (TypeError, ValueError):
+            raise ValueError(f'La cantidad de la talla {s} no es un número.')
+        if math.isnan(qf):
+            raise ValueError(f'La cantidad de la talla {s} está vacía.')
+        if qf < 0:
+            raise ValueError(f'La cantidad de la talla {s} es negativa.')
+        if qf != int(qf):
+            raise ValueError(f'La cantidad de la talla {s} no es un número entero.')
+    if sum(int(float(q)) for q in orden.values()) == 0:
+        raise ValueError('La orden no tiene pantalones.')
+    return True
+
+
 def plan_de_corte(orden, escenario, K_por_talla, capas_max):
     """
     Devuelve los grupos de capas (tendidos).
@@ -365,6 +436,7 @@ def plan_de_corte(orden, escenario, K_por_talla, capas_max):
     'por_talla': cada talla con su propio tizado.
     K_por_talla: pantalones por capa que caben en el tizado de cada talla.
     """
+    validar_orden(orden)
     orden = {int(s): int(q) for s, q in orden.items() if int(q) > 0}
     grupos = []
     if escenario == 'actual':
