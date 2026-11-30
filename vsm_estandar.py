@@ -23,7 +23,8 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, Polygon
 
-META_MERMA = 20.0          # meta del proyecto (% de la tela utilizada)
+LINEA_BASE = 38.49         # merma de la línea base (% de la tela utilizada, 82 órdenes de mayo a octubre de 2026)
+META_MERMA = round(LINEA_BASE * 0.85, 2)   # meta del proyecto: reducir la merma en 15 % (32.72 %)
 META_ADHERENCIA = 90.0     # adherencia mínima al estándar (%), sección 3.4
 
 # ============================================================================ 1. PANEL VSM
@@ -151,7 +152,7 @@ def figura_vsm(procesos, merma_actual=None, merma_futura=None, titulo='Mapa del 
     if merma_actual is not None:
         txt = f'Merma actual: {merma_actual:.2f} %'
         if merma_futura is not None:
-            txt += f'   ·   Estado futuro proyectado: {merma_futura:.2f} %   ·   Meta: ≤ {META_MERMA:.0f} %'
+            txt += f'   ·   Estado futuro proyectado: {merma_futura:.2f} %   ·   Meta: ≤ {META_MERMA:.2f} %'
         ax.text(0.6, 5.65, txt, fontsize=9, color='#7F0000')
     completos = procesos[['espera_h', 'tiempo_ciclo_min']].notna().all().all() and len(procesos) > 0
     ax.text(0.6, 0.1, (f'Lead time ≈ {lt_espera:g} h de espera + {lt_valor:g} min de proceso' if completos
@@ -168,7 +169,7 @@ def evaluar_ciclo(registro):
              merma_total=registro['MT_pct'].mean(), merma_ejecucion=registro['ME_pct'].mean())
     causas = []
     if r['merma_total'] > META_MERMA:
-        causas.append(f"La merma medida ({r['merma_total']:.1f} %) supera la meta ({META_MERMA:.0f} %).")
+        causas.append(f"La merma medida ({r['merma_total']:.1f} %) supera la meta ({META_MERMA:.2f} %, 15 % menos que la línea base).")
     if r['adherencia'] < META_ADHERENCIA:
         causas.append(f"La adherencia al estándar ({r['adherencia']:.0f} %) es menor que {META_ADHERENCIA:.0f} %.")
     r['iniciar_ciclo'] = bool(causas)
