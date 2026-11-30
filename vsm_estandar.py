@@ -1,5 +1,5 @@
 """
-Módulos de VSM y trabajo estandarizado del DSS de tizado · SUBLIMER (versión 1.2).
+Módulos de VSM y trabajo estandarizado del DSS de tizado (versión 1.2).
 No modifica el motor de cálculo (tizado.py): solo usa sus resultados.
 
 Respaldo en el estado del arte (Capítulo II de la tesis):

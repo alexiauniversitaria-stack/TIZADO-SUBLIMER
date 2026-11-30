@@ -1,5 +1,5 @@
 """
-Interfaz de la herramienta de optimización del tizado · SUBLIMER E.I.R.L. · versión 1.2
+Interfaz de la herramienta de optimización del tizado · versión 1.2
 Incluye los módulos de VSM y trabajo estandarizado (vsm_estandar.py). El motor (tizado.py) no cambia.
 Ejecutar localmente:  streamlit run app.py
 """
@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import tizado as tz
 import vsm_estandar as ve
 
-st.set_page_config(page_title='Tizado optimizado · SUBLIMER', page_icon='✂️', layout='wide')
+st.set_page_config(page_title='Tizado optimizado', page_icon='✂️', layout='wide')
 
 # ----------------------------------------------------------------------------- configuración
 @st.cache_data
@@ -52,7 +52,7 @@ def areas_por_talla(archivo_moldes, tallas, params):
 
 # ----------------------------------------------------------------------------- entradas
 st.title('✂️ Tizado optimizado de pantalones')
-st.caption('Modelo MILP con geometría real de los moldes · SUBLIMER E.I.R.L.')
+st.caption('Modelo MILP con geometría real de los moldes')
 
 with st.sidebar:
     st.header('Datos del pedido')
